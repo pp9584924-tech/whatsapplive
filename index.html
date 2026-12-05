@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WhatsApp Live Web App</title>
+<style>
+  :root {
+    --primary: #075e54;
+    --primary-dark: #054c44;
+    --accent: #25d366;
+    --bg-chat: #efeae2;
+    --msg-out: #d9fdd3;
+    --msg-in: #ffffff;
+    --text-main: #111b21;
+    --text-muted: #667781;
+    --border: #e9edef;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { background: #d1d7db; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+  .app-shell {
+    width: 100%; max-width: 450px; height: 100vh; max-height: 850px;
+    background: #fff; display: flex; flex-direction: column;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.18); position: relative; overflow: hidden;
+  }
+  .top-header { background: var(--primary); color: #fff; padding: 10px 14px 0; flex-shrink: 0; }
+  .brand-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .brand-title { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .status-pill { font-size: 11px; background: rgba(255,255,255,0.18); padding: 3px 8px; border-radius: 12px; display: flex; align-items: center; gap: 4px; }
+  .dot-online { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .tabs { display: flex; border-bottom: 1px solid rgba(255,255,255,0.15); }
+  .tab-btn {
+    flex: 1; background: none; border: none; color: rgba(255,255,255,0.75);
+    padding: 9px 4px; font-size: 14px; font-weight: 600; cursor: pointer;
+    border-bottom: 3px solid transparent; transition: 0.2s;
+  }
+  .tab-btn.active { color: #fff; border-bottom-color: var(--accent); }
+  .badge { background: var(--accent); color: #054c44; font-size: 11px; padding: 1px 6px; border-radius: 10px; margin-inline-start: 4px; }
+
+  .panel { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+  .panel.active { display: flex; }
+
+  .auth-card { background: #f8f9fa; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 13px; flex-shrink: 0; }
+  .row-grid { display: grid; grid-template-columns: 1fr 1.1fr 0.9fr; gap: 5px; margin-bottom: 5px; }
+  .row-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 5px; }
+  input, select {
+    width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px;
+    font-size: 13px; outline: none; background: #fff;
+  }
+  input:focus, select:focus { border-color: var(--primary); }
+  .btn {
+    border: none; border-radius: 8px; padding: 6px 10px; font-size: 13px;
+    font-weight: 600; cursor: pointer; transition: 0.15s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:active { background: var(--primary-dark); }
+  .btn-accent { background: var(--accent); color: #054c44; }
+  .btn-outline { background: #fff; border: 1px solid #cbd5e1; color: var(--text-main); }
+  .btn-danger { background: #ef4444; color: #fff; }
+
+  .device-strip {
+    background: #e7fce3; padding: 6px 10px; border-bottom: 1px solid #bbf7d0;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; flex-shrink: 0;
+  }
+  .id-chip { background: #fff; border: 1px dashed var(--primary); padding: 2px 7px; border-radius: 6px; font-weight: 700; color: var(--primary); cursor: pointer; }
+  .online-peers { display: flex; gap: 5px; overflow-x: auto; padding: 5px 10px; background: #fff; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .peer-pill {
+    background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 16px; padding: 3px 10px;
+    font-size: 12px; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 5px;
+  }
+  .peer-pill.active-peer { background: #dcfce7; border-color: var(--accent); font-weight: 700; }
+
+  .contact-bar {
+    padding: 7px 10px; background: #f0f2f5; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+  }
+  .contact-info h4 { font-size: 14px; color: var(--text-main); }
+  .contact-info span { font-size: 11px; color: var(--primary); }
+  .call-actions { display: flex; gap: 4px; }
+  .call-actions .btn { padding: 5px 8px; font-size: 12px; }
+
+  .chat-body {
+    flex: 1; background: var(--bg-chat); padding: 10px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .msg {
+    max-width: 80%; padding: 8px 11px; border-radius: 10px; font-size: 14px;
+    line-height: 1.4; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.08); word-wrap: break-word;
+  }
+  .msg.out { align-self: flex-start; background: var(--msg-out); border-top-right-radius: 2px; }
+  [dir="ltr"] .msg.out { align-self: flex-end; }
+  .msg.in { align-self: flex-end; background: var(--msg-in); border-top-left-radius: 2px; }
+  [dir="ltr"] .msg.in { align-self: flex-start; }
+  .msg-meta { font-size: 10px; color: var(--text-muted); margin-top: 3px; text-align: end; }
+  .msg img { max-width: 100%; max-height: 220px; border-radius: 8px; margin-top: 4px; display: block; }
+  .msg audio { width: 210px; height: 34px; margin-top: 4px; }
+
+  .quick-replies {
+    display: flex; gap: 5px; overflow-x: auto; padding: 5px 10px;
+    background: #f8f9fa; border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  .qr-chip {
+    background: #fff; border: 1px solid #cbd5e1; border-radius: 14px;
+    padding: 3px 9px; font-size: 12px; white-space: nowrap; cursor: pointer;
+  }
+  .emoji-drawer {
+    display: none; background: #fff; border-top: 1px solid var(--border);
+    padding: 8px; grid-template-columns: repeat(8, 1fr); gap: 5px; max-height: 130px; overflow-y: auto; flex-shrink: 0;
+  }
+  .emoji-drawer.open { display: grid; }
+  .emoji-btn { font-size: 20px; background: none; border: none; cursor: pointer; padding: 3px; border-radius: 6px; }
+  .emoji-btn:hover { background: #f1f5f9; }
+
+  .chat-footer {
+    background: #f0f2f5; padding: 7px 8px; display: flex; align-items: center; gap: 5px;
+    border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: none; background: #fff;
+    color: var(--text-main); font-size: 16px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  }
+  .icon-btn.send-btn { background: var(--primary); color: #fff; }
+  .icon-btn.recording { background: #ef4444; color: #fff; animation: pulse 1s infinite; }
+  @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  .msg-input {
+    flex: 1; border-radius: 20px; padding: 8px 12px; border: 1px solid #cbd5e1;
+    font-size: 14px; background: #fff; min-width: 0;
+  }
+
+  /* Custom In-App Modal for New Chat & Camera */
+  .modal-backdrop {
+    display: none; position: absolute; inset: 0; background: rgba(0,0,0,0.55);
+    z-index: 45; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 340px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 10px;
+  }
+  .modal-box h3 { font-size: 16px; color: var(--primary); }
+  #camPreviewVideo { width: 100%; height: 220px; background: #000; border-radius: 10px; object-fit: cover; }
+
+  .scroll-panel { padding: 12px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #f8f9fa; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .card h3 { font-size: 15px; margin-bottom: 8px; color: var(--primary); }
+  .status-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; border: 2px solid var(--accent); flex-shrink: 0;
+  }
+
+  /* Call Overlay */
+  .call-modal {
+    display: none; position: absolute; inset: 0; background: rgba(11, 20, 26, 0.96);
+    color: #fff; z-index: 50; flex-direction: column; justify-content: space-between;
+    align-items: center; padding: 24px 16px; text-align: center;
+  }
+  .call-modal.active { display: flex; }
+  .video-grid { width: 100%; flex: 1; display: flex; flex-direction: column; gap: 10px; margin: 12px 0; position: relative; }
+  .video-grid video { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; background: #1f2c34; }
+  #localVideo { width: 105px; height: 145px; position: absolute; bottom: 10px; right: 10px; border: 2px solid var(--accent); }
+  .call-controls { display: flex; gap: 16px; }
+  .call-circle { width: 54px; height: 54px; border-radius: 50%; border: none; font-size: 20px; cursor: pointer; color: #fff; }
+  .toast {
+    position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+    background: #111b21; color: #fff; padding: 7px 14px; border-radius: 20px;
+    font-size: 12px; z-index: 60; display: none; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <div id="toast" class="toast"></div>
+
+  <!-- Header -->
+  <div class="top-header">
+    <div class="brand-row">
+      <div class="brand-title">💬 WhatsApp Live</div>
+      <div class="status-pill"><span class="dot-online"></span> <span id="connStatusText">آن لائن</span></div>
+    </div>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabChatBtn">چیٹ <span class="badge" id="chatBadge">1</span></button>
+      <button type="button" class="tab-btn" id="tabStatusBtn">اسٹیٹس</button>
+      <button type="button" class="tab-btn" id="tabSettingsBtn">سیٹنگ</button>
+    </div>
+  </div>
+
+  <!-- CHAT PANEL -->
+  <div id="panel-chat" class="panel active">
+    <div class="auth-card">
+      <div class="row-grid">
+        <input type="text" id="userNameInput" value="Rawail" placeholder="نام">
+        <select id="countrySelect"></select>
+        <button type="button" class="btn btn-primary" id="otpBtn">OTP کوڈ</button>
+      </div>
+      <div class="row-grid">
+        <input type="tel" id="phoneInput" value="03109793442" placeholder="فون نمبر">
+        <input type="text" id="otpInput" placeholder="6 ہندسوں کا OTP">
+        <button type="button" class="btn btn-outline" id="verifyBtn">تصدیق</button>
+      </div>
+      <div class="row-2">
+        <input type="text" id="recoveryInput" placeholder="ریکوری نمبر یا ریکوری کوڈ">
+        <button type="button" class="btn btn-primary" id="recoveryBtn">ریکوری</button>
+      </div>
+    </div>
+
+    <!-- Two-Mobile Sync Strip -->
+    <div class="device-strip">
+      <div>میرا ID: <span class="id-chip" id="myDeviceId" title="کاپی کریں">MOB-1001</span></div>
+      <div style="display:flex; gap:4px; flex:1; max-width:205px;">
+        <input type="text" id="targetPeerInput" placeholder="دوسرا موبائل ID" style="padding:4px 7px; font-size:12px;">
+        <button type="button" class="btn btn-accent" style="padding:4px 8px; font-size:12px;" id="connectPeerBtn">جوڑیں</button>
+      </div>
+    </div>
+
+    <!-- Online Peers Bar -->
+    <div class="online-peers" id="onlinePeersBar"></div>
+
+    <!-- Active Contact Bar -->
+    <div class="contact-bar">
+      <div class="contact-info">
+        <h4 id="activePeerName">احمد خان</h4>
+        <span id="activePeerSub">آن لائن • +966 50 111 2233</span>
+      </div>
+      <div class="call-actions">
+        <button type="button" class="btn btn-outline" id="audioCallBtn">📞 آڈیو</button>
+        <button type="button" class="btn btn-outline" id="videoCallBtn">📹 ویڈیو</button>
+        <button type="button" class="btn btn-primary" id="newChatBtn">+ چیٹ</button>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="chat-body" id="chatBody"></div>
+
+    <!-- Quick Replies -->
+    <div class="quick-replies">
+      <button type="button" class="qr-chip" data-qr="السلام علیکم!">السلام علیکم!</button>
+      <button type="button" class="qr-chip" data-qr="جی بالکل">جی بالکل</button>
+      <button type="button" class="qr-chip" data-qr="بعد میں کال کریں">بعد میں کال</button>
+      <button type="button" class="qr-chip" data-qr="زبردست! 👍">زبردست!</button>
+    </div>
+
+    <!-- Emoji Drawer -->
+    <div class="emoji-drawer" id="emojiDrawer"></div>
+
+    <!-- Footer Composer -->
+    <div class="chat-footer">
+      <button type="button" class="icon-btn" id="micBtn" title="وائس ریکارڈنگ">🎤</button>
+      <input type="text" class="msg-input" id="msgInput" placeholder="پیغام لکھیں...">
+      <input type="file" id="imgPicker" accept="image/*" style="display:none;">
+      <button type="button" class="icon-btn" id="cameraBtn" title="کیمرہ / تصویر">📷</button>
+      <button type="button" class="icon-btn" id="galleryBtn" title="گیلری">🖼️</button>
+      <button type="button" class="icon-btn" id="emojiToggleBtn" title="ایموجی">😊</button>
+      <button type="button" class="icon-btn send-btn" id="sendBtn" title="بھیجیں">➤</button>
+    </div>
+  </div>
+
+  <!-- STATUS PANEL -->
+  <div id="panel-status" class="panel">
+    <div class="scroll-panel">
+      <div class="card">
+        <h3>میرا اسٹیٹس شامل کریں</h3>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="statusInput" placeholder="نیا اسٹیٹس لکھیں...">
+          <button type="button" class="btn btn-primary" id="postStatusBtn">پوسٹ</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>حالیہ اپ ڈیٹس</h3>
+        <div id="statusList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS PANEL -->
+  <div id="panel-settings" class="panel">
+    <div class="scroll-panel">
+      <div class="card">
+        <h3>ایپ کی زبان (Language)</h3>
+        <select id="langSelect">
+          <option value="ur">اردو (Urdu)</option>
+          <option value="en">English (انگریزی)</option>
+          <option value="ar">العربية (عربی)</option>
+          <option value="hi">हिन्दी (ہندی)</option>
+          <option value="bn">বাংলা (بنگالی)</option>
+          <option value="ne">नेपाली (نیپالی)</option>
+          <option value="ps">پښتو (پشتو)</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <h3>دو موبائل لائیو سرور (Firebase URL)</h3>
+        <p style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">
+          ایک ہی فون کے دو ٹیبز میں خودکار چلتا ہے۔ دو الگ فونز پر انٹرنیٹ کالنگ کے لیے Firebase Realtime DB URL درج کریں:
+        </p>
+        <input type="text" id="fbUrlInput" placeholder="https://your-project.firebaseio.com" style="margin-bottom:6px;">
+        <button type="button" class="btn btn-primary" style="width:100%;" id="saveFbBtn">سرور محفوظ کریں</button>
+      </div>
+
+      <div class="card">
+        <h3>پروفائل اور ڈیٹا</h3>
+        <p style="font-size:13px; margin-bottom:8px;">میرا کنکشن ID: <strong id="settingsDeviceId"></strong></p>
+        <button type="button" class="btn btn-danger" style="width:100%;" id="clearDataBtn">تمام چیٹ اور ڈیٹا صاف کریں</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW CHAT MODAL -->
+  <div class="modal-backdrop" id="newChatModal">
+    <div class="modal-box">
+      <h3>نئی چیٹ شروع کریں</h3>
+      <input type="text" id="newContactNameInput" placeholder="رابطے کا نام لکھیں (مثلاً: علی)">
+      <input type="text" id="newContactPhoneInput" placeholder="فون نمبر یا موبائل ID (اختیاری)">
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" id="cancelNewChatBtn">منسوخ</button>
+        <button type="button" class="btn btn-primary" id="confirmNewChatBtn">چیٹ بنائیں</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE CAMERA CAPTURE MODAL -->
+  <div class="modal-backdrop" id="cameraModal">
+    <div class="modal-box">
+      <h3>📷 کیمرہ تصویر</h3>
+      <video id="camPreviewVideo" autoplay playsinline muted></video>
+      <canvas id="camCanvas" style="display:none;"></canvas>
+      <div style="display:flex; gap:8px; justify-content:space-between;">
+        <button type="button" class="btn btn-outline" id="closeCamBtn">بند کریں</button>
+        <button type="button" class="btn btn-primary" id="snapPhotoBtn">تصویر کھینچ کر بھیجیں</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALL MODAL -->
+  <div class="call-modal" id="callModal">
+    <div>
+      <h2 id="callPeerTitle">احمد خان</h2>
+      <p id="callStatusLabel" style="color:#25d366; margin-top:4px;">کال ملائی جا رہی ہے...</p>
+    </div>
+    <div class="video-grid">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <video id="localVideo" autoplay muted playsinline></video>
+    </div>
+    <div class="call-controls" id="incomingControls" style="display:none;">
+      <button type="button" class="call-circle" style="background:#25d366;" id="acceptCallBtn">📞</button>
+      <button type="button" class="call-circle" style="background:#ef4444;" id="rejectCallBtn">📵</button>
+    </div>
+    <div class="call-controls" id="activeCallControls">
+      <button type="button" class="call-circle" style="background:#334155;" id="muteBtn">🎙️</button>
+      <button type="button" class="call-circle" style="background:#ef4444;" id="endCallBtn">📵</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const COUNTRIES = [
+    { code: '+966', flag: '🇸🇦', name: 'Saudi Arabia' },
+    { code: '+92',  flag: '🇵🇰', name: 'Pakistan' },
+    { code: '+91',  flag: '🇮🇳', name: 'India' },
+    { code: '+880', flag: '🇧🇩', name: 'Bangladesh' },
+    { code: '+977', flag: '🇳🇵', name: 'Nepal' },
+    { code: '+971', flag: '🇦🇪', name: 'UAE' },
+    { code: '+974', flag: '🇶🇦', name: 'Qatar' },
+    { code: '+965', flag: '🇰🇼', name: 'Kuwait' },
+    { code: '+968', flag: '🇴🇲', name: 'Oman' },
+    { code: '+973', flag: '🇧🇭', name: 'Bahrain' },
+    { code: '+93',  flag: '🇦🇫', name: 'Afghanistan' },
+    { code: '+98',  flag: '🇮🇷', name: 'Iran' },
+    { code: '+90',  flag: '🇹🇷', name: 'Turkey' },
+    { code: '+44',  flag: '🇬🇧', name: 'UK' },
+    { code: '+1',   flag: '🇺🇸', name: 'USA' },
+    { code: '+60',  flag: '🇲🇾', name: 'Malaysia' },
+    { code: '+94',  flag: '🇱🇰', name: 'Sri Lanka' },
+    { code: '+20',  flag: '🇪🇬', name: 'Egypt' }
+  ];
+
+  const EMOJIS = ['😀','😂','😍','🥰','😎','😭','🙏','👍','❤️','🔥','🎉','✨','🤝','👌','💯','🌹','📞','💬','🕌','🇵🇰','🇸🇦','🇮🇳','🇧🇩','🇳🇵'];
+
+  const I18N = {
+    ur: { dir: 'rtl', chat: 'چیٹ', status: 'اسٹیٹس', settings: 'سیٹنگ', placeholder: 'پیغام لکھیں...', online: 'آن لائن' },
+    en: { dir: 'ltr', chat: 'Chats', status: 'Status', settings: 'Settings', placeholder: 'Type a message...', online: 'Online' },
+    ar: { dir: 'rtl', chat: 'الدردشات', status: 'الحالة', settings: 'الإعدادات', placeholder: 'اكتب رسالة...', online: 'متصل' },
+    hi: { dir: 'ltr', chat: 'चैट', status: 'स्टेटस', settings: 'सेटिंग्स', placeholder: 'संदेश लिखें...', online: 'ऑनलाइन' },
+    bn: { dir: 'ltr', chat: 'চ্যাট', status: 'স্ট্যাটাস', settings: 'সেটিংস', placeholder: 'বার্তা লিখুন...', online: 'অনলাইন' },
+    ne: { dir: 'ltr', chat: 'च्याट', status: 'स्ट्याटस', settings: 'सेटिङ', placeholder: 'सन्देश लेख्नुहोस्...', online: 'अनलाइन' },
+    ps: { dir: 'rtl', chat: 'چټ', status: 'سټیټس', settings: 'ترتیبات', placeholder: 'پیغام ولیکئ...', online: 'آنلاین' }
+  };
+
+  function getDefaultState() {
+    return {
+      deviceId: 'MOB-' + Math.floor(1000 + Math.random() * 9000),
+      name: 'Rawail',
+      country: '+92',
+      phone: '03109793442',
+      lang: 'ur',
+      activePeerId: 'ahmed',
+      peers: {
+        ahmed: { id: 'ahmed', name: 'احمد خان', sub: 'آن لائن • +966 50 111 2233' }
+      },
+      messages: {
+        ahmed: [
+          { from: 'in', text: 'السلام علیکم! نیا واٹس ایپ لائیو تیار ہے۔', time: '10:40' }
+        ]
+      },
+      statuses: [
+        { user: 'Rawail', text: 'الحمدللہ! نیا لائیو چیٹ اور کالنگ ایپ آن ہے 🚀', time: 'ابھی' }
+      ],
+      fbUrl: ''
+    };
+  }
+
+  let state = getDefaultState();
+  try {
+    const raw = localStorage.getItem('wa_live_v3');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.deviceId && parsed.peers) {
+        state = Object.assign(getDefaultState(), parsed);
+      }
+    }
+  } catch (e) {
+    state = getDefaultState();
+  }
+
+  function saveState() {
+    try { localStorage.setItem('wa_live_v3', JSON.stringify(state)); } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
+  }
+
+  function nowTime() {
+    const d = new Date();
+    return d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+  }
+
+  // Populate Countries & Emojis immediately
+  const countrySelect = document.getElementById('countrySelect');
+  countrySelect.innerHTML = COUNTRIES.map(c =>
+    `<option value="${c.code}" ${c.code === state.country ? 'selected' : ''}>${c.flag} ${c.code} ${c.name}</option>`
+  ).join('');
+
+  const emojiDrawer = document.getElementById('emojiDrawer');
+  emojiDrawer.innerHTML = EMOJIS.map(e => `<button type="button" class="emoji-btn">${e}</button>`).join('');
+  emojiDrawer.addEventListener('click', (ev) => {
+    if (ev.target.classList.contains('emoji-btn')) {
+      const inp = document.getElementById('msgInput');
+      inp.value += ev.target.textContent;
+      inp.focus();
+    }
+  });
+
+  document.getElementById('userNameInput').value = state.name;
+  document.getElementById('phoneInput').value = state.phone;
+  document.getElementById('myDeviceId').textContent = state.deviceId;
+  document.getElementById('settingsDeviceId').textContent = state.deviceId;
+  document.getElementById('langSelect').value = state.lang;
+  document.getElementById('fbUrlInput').value = state.fbUrl || '';
+
+  function applyLanguage(lang) {
+    const cfg = I18N[lang] || I18N.ur;
+    document.documentElement.dir = cfg.dir;
+    document.getElementById('tabChatBtn').innerHTML = `${cfg.chat} <span class="badge" id="chatBadge">${Object.keys(state.peers).length}</span>`;
+    document.getElementById('tabStatusBtn').textContent = cfg.status;
+    document.getElementById('tabSettingsBtn').textContent = cfg.settings;
+    document.getElementById('msgInput').placeholder = cfg.placeholder;
+    document.getElementById('connStatusText').textContent = cfg.online;
+  }
+
+  function switchTab(tab) {
+    ['chat', 'status', 'settings'].forEach(t => {
+      document.getElementById('panel-' + t).classList.toggle('active', t === tab);
+    });
+    document.getElementById('tabChatBtn').classList.toggle('active', tab === 'chat');
+    document.getElementById('tabStatusBtn').classList.toggle('active', tab === 'status');
+    document.getElementById('tabSettingsBtn').classList.toggle('active', tab === 'settings');
+  }
+
+  document.getElementById('tabChatBtn').addEventListener('click', () => switchTab('chat'));
+  document.getElementById('tabStatusBtn').addEventListener('click', () => switchTab('status'));
+  document.getElementById('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
+
+  // Auth & OTP
+  document.getElementById('otpBtn').addEventListener('click', () => {
+    state.name = document.getElementById('userNameInput').value.trim() || 'Rawail';
+    state.country = countrySelect.value;
+    state.phone = document.getElementById('phoneInput').value.trim();
+    saveState();
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    document.getElementById('otpInput').value = code;
+    showToast('OTP کوڈ: ' + code);
+  });
+
+  document.getElementById('verifyBtn').addEventListener('click', () => {
+    const v = document.getElementById('otpInput').value.trim();
+    showToast(v.length >= 4 ? '✅ نمبر کی تصدیق ہو گئی!' : 'پہلے OTP کوڈ درج کریں');
+  });
+
+  document.getElementById('recoveryBtn').addEventListener('click', () => {
+    const r = document.getElementById('recoveryInput').value.trim();
+    showToast(r ? '🔄 اکاؤنٹ ریکوری مکمل ہو گئی' : 'ریکوری نمبر یا کوڈ لکھیں');
+  });
+
+  // Peers & New Chat Modal
+  function renderPeers() {
+    const bar = document.getElementById('onlinePeersBar');
+    const peers = Object.values(state.peers);
+    bar.innerHTML = peers.map(p => `
+      <div class="peer-pill ${p.id === state.activePeerId ? 'active-peer' : ''}" data-peer-id="${p.id}">
+        🟢 ${p.name}
+      </div>
+    `).join('');
+    const cur = state.peers[state.activePeerId] || peers[0];
+    if (cur) {
+      state.activePeerId = cur.id;
+      document.getElementById('activePeerName').textContent = cur.name;
+      document.getElementById('activePeerSub').textContent = cur.sub;
+    }
+    const badge = document.getElementById('chatBadge');
+    if (badge) badge.textContent = peers.length;
+  }
+
+  document.getElementById('onlinePeersBar').addEventListener('click', (ev) => {
+    const pill = ev.target.closest('.peer-pill');
+    if (!pill) return;
+    const id = pill.getAttribute('data-peer-id');
+    if (state.peers[id]) {
+      state.activePeerId = id;
+      saveState();
+      renderPeers();
+      renderMessages();
+    }
+  });
+
+  document.getElementById('newChatBtn').addEventListener('click', () => {
+    document.getElementById('newContactNameInput').value = '';
+    document.getElementById('newContactPhoneInput').value = '';
+    document.getElementById('newChatModal').classList.add('open');
+    document.getElementById('newContactNameInput').focus();
+  });
+
+  document.getElementById('cancelNewChatBtn').addEventListener('click', () => {
+    document.getElementById('newChatModal').classList.remove('open');
+  });
+
+  document.getElementById('confirmNewChatBtn').addEventListener('click', () => {
+    const name = document.getElementById('newContactNameInput').value.trim();
+    const extra = document.getElementById('newContactPhoneInput').value.trim();
+    if (!name) return showToast('براہ کرم رابطے کا نام لکھیں');
+    const id = extra ? extra.toUpperCase() : ('USR-' + Math.floor(100 + Math.random() * 900));
+    state.peers[id] = { id, name, sub: extra ? `آن لائن • ${extra}` : 'آن لائن' };
+    if (!state.messages[id]) state.messages[id] = [];
+    state.activePeerId = id;
+    saveState();
+    renderPeers();
+    renderMessages();
+    document.getElementById('newChatModal').classList.remove('open');
+    showToast(`✅ ${name} کی چیٹ بن گئی`);
+  });
+
+  // Messages
+  function renderMessages() {
+    const box = document.getElementById('chatBody');
+    const list = state.messages[state.activePeerId] || [];
+    box.innerHTML = list.map(m => {
+      let body = m.text ? `<div>${m.text}</div>` : '';
+      if (m.img) body += `<img src="${m.img}" alt="photo">`;
+      if (m.audio) body += `<audio controls src="${m.audio}"></audio>`;
+      return `<div class="msg ${m.from}">${body}<div class="msg-meta">${m.time} ${m.from === 'out' ? '✓✓' : ''}</div></div>`;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function appendMessage(peerId, msgObj) {
+    if (!state.messages[peerId]) state.messages[peerId] = [];
+    state.messages[peerId].push(msgObj);
+    saveState();
+    if (peerId === state.activePeerId) renderMessages();
+  }
+
+  function sendMessage() {
+    const inp = document.getElementById('msgInput');
+    const txt = inp.value.trim();
+    if (!txt) return;
+    const msg = { from: 'out', text: txt, time: nowTime() };
+    appendMessage(state.activePeerId, msg);
+    inp.value = '';
+    broadcastSignal({ type: 'chat', fromId: state.deviceId, fromName: state.name, toId: state.activePeerId, text: txt, time: msg.time });
+  }
+
+  document.getElementById('sendBtn').addEventListener('click', sendMessage);
+  document.getElementById('msgInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendMessage();
+  });
+
+  document.querySelectorAll('.qr-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('msgInput').value = btn.getAttribute('data-qr');
+      sendMessage();
+    });
+  });
+
+  document.getElementById('emojiToggleBtn').addEventListener('click', () => {
+    emojiDrawer.classList.toggle('open');
+  });
+
+  // Gallery Image Picker
+  document.getElementById('galleryBtn').addEventListener('click', () => {
+    document.getElementById('imgPicker').click();
+  });
+
+  document.getElementById('imgPicker').addEventListener('change', (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const msg = { from: 'out', img: reader.result, time: nowTime() };
+      appendMessage(state.activePeerId, msg);
+      broadcastSignal({ type: 'chat', fromId: state.deviceId, fromName: state.name, toId: state.activePeerId, img: reader.result, time: msg.time });
+      showToast('تصویر بھیج دی گئی');
+    };
+    reader.readAsDataURL(file);
+    ev.target.value = '';
+  });
+
+  // Camera Capture Modal (with fallback to file picker if browser blocks live camera)
+  let camStream = null;
+  document.getElementById('cameraBtn').addEventListener('click', async () => {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        const vid = document.getElementById('camPreviewVideo');
+        vid.srcObject = camStream;
+        document.getElementById('cameraModal').classList.add('open');
+        return;
+      } catch (e) {}
+    }
+    // Fallback to native mobile camera input
+    const picker = document.getElementById('imgPicker');
+    picker.setAttribute('capture', 'environment');
+    picker.click();
+    setTimeout(() => picker.removeAttribute('capture'), 1000);
+  });
+
+  function stopCamStream() {
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    document.getElementById('cameraModal').classList.remove('open');
+  }
+
+  document.getElementById('closeCamBtn').addEventListener('click', stopCamStream);
+  document.getElementById('snapPhotoBtn').addEventListener('click', () => {
+    const vid = document.getElementById('camPreviewVideo');
+    const canvas = document.getElementById('camCanvas');
+    canvas.width = vid.videoWidth || 480;
+    canvas.height = vid.videoHeight || 360;
+    canvas.getContext('2d').drawImage(vid, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    stopCamStream();
+    const msg = { from: 'out', img: dataUrl, time: nowTime() };
+    appendMessage(state.activePeerId, msg);
+    broadcastSignal({ type: 'chat', fromId: state.deviceId, fromName: state.name, toId: state.activePeerId, img: dataUrl, time: msg.time });
+    showToast('📸 کیمرہ تصویر بھیج دی گئی');
+  });
+
+  // Mic Voice Recording (Real Audio + Guaranteed Fallback)
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let isRecording = false;
+  let recTimer = null;
+  let recSeconds = 0;
+
+  document.getElementById('micBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('micBtn');
+    if (!isRecording) {
+      isRecording = true;
+      recSeconds = 0;
+      btn.classList.add('recording');
+      recTimer = setInterval(() => { recSeconds++; }, 1000);
+      showToast('🎙️ ریکارڈنگ شروع... روکنے کے لیے دوبارہ دبائیں');
+
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream);
+          audioChunks = [];
+          mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(audioChunks, { type: 'audio/webm' });
+            const reader = new FileReader();
+            reader.onload = () => {
+              const msg = { from: 'out', audio: reader.result, time: nowTime() };
+              appendMessage(state.activePeerId, msg);
+              broadcastSignal({ type: 'chat', fromId: state.deviceId, fromName: state.name, toId: state.activePeerId, audio: reader.result, time: msg.time });
+              showToast('وائس پیغام بھیج دیا گیا');
+            };
+            reader.readAsDataURL(blob);
+            stream.getTracks().forEach(t => t.stop());
+            mediaRecorder = null;
+          };
+          mediaRecorder.start();
+          return;
+        } catch (err) {
+          mediaRecorder = null;
+        }
+      }
+    } else {
+      isRecording = false;
+      btn.classList.remove('recording');
+      clearInterval(recTimer);
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      } else {
+        const dur = Math.max(1, recSeconds);
+        const txt = `🎤 وائس میسج (0:${dur.toString().padStart(2, '0')})`;
+        appendMessage(state.activePeerId, { from: 'out', text: txt, time: nowTime() });
+        broadcastSignal({ type: 'chat', fromId: state.deviceId, fromName: state.name, toId: state.activePeerId, text: txt, time: nowTime() });
+        showToast('وائس میسج بھیج دیا گیا');
+      }
+    }
+  });
+
+  // Status
+  function renderStatuses() {
+    document.getElementById('statusList').innerHTML = state.statuses.map(s => `
+      <div class="status-item">
+        <div class="avatar">${(s.user || 'U')[0]}</div>
+        <div>
+          <strong>${s.user}</strong> <span style="font-size:11px; color:var(--text-muted);">(${s.time})</span>
+          <div style="font-size:13px;">${s.text}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('postStatusBtn').addEventListener('click', () => {
+    const inp = document.getElementById('statusInput');
+    if (!inp.value.trim()) return;
+    state.statuses.unshift({ user: state.name, text: inp.value.trim(), time: nowTime() });
+    inp.value = '';
+    saveState();
+    renderStatuses();
+    showToast('اسٹیٹس پوسٹ ہو گیا');
+  });
+
+  // Settings
+  document.getElementById('langSelect').addEventListener('change', (e) => {
+    state.lang = e.target.value;
+    saveState();
+    applyLanguage(state.lang);
+    showToast('زبان تبدیل ہو گئی');
+  });
+
+  document.getElementById('saveFbBtn').addEventListener('click', () => {
+    state.fbUrl = document.getElementById('fbUrlInput').value.trim();
+    saveState();
+    showToast('سرور لنک محفوظ ہو گیا');
+  });
+
+  document.getElementById('clearDataBtn').addEventListener('click', () => {
+    localStorage.removeItem('wa_live_v3');
+    location.reload();
+  });
+
+  // Two-Mobile Sync & WebRTC Calls
+  document.getElementById('myDeviceId').addEventListener('click', () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(state.deviceId).catch(() => {});
+    showToast('ID کاپی ہو گئی: ' + state.deviceId);
+  });
+
+  document.getElementById('connectPeerBtn').addEventListener('click', () => {
+    const pid = document.getElementById('targetPeerInput').value.trim().toUpperCase();
+    if (!pid || pid === state.deviceId) return showToast('دوسرے موبائل کا درست ID لکھیں');
+    state.peers[pid] = { id: pid, name: `موبائل (${pid})`, sub: 'لائیو کنیکٹڈ • کال کے لیے دستیاب' };
+    if (!state.messages[pid]) state.messages[pid] = [];
+    state.activePeerId = pid;
+    saveState();
+    renderPeers();
+    renderMessages();
+    document.getElementById('targetPeerInput').value = '';
+    showToast('✅ دوسرا موبائل جڑ گیا!');
+  });
+
+  const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('wa_two_mobile_sync_v3') : null;
+  let localStream = null;
+  let peerConnection = null;
+  let incomingOffer = null;
+
+  function broadcastSignal(payload) {
+    if (channel) channel.postMessage(payload);
+    if (state.fbUrl) {
+      fetch(`${state.fbUrl.replace(/\/$/, '')}/signals.json`, {
+        method: 'POST',
+        body: JSON.stringify({ ...payload, ts: Date.now() })
+      }).catch(() => {});
+    }
+  }
+
+  if (channel) {
+    channel.onmessage = (ev) => handleSignal(ev.data);
+  }
+
+  function handleSignal(data) {
+    if (!data || data.fromId === state.deviceId) return;
+    if (data.type === 'presence') {
+      if (!state.peers[data.fromId]) {
+        state.peers[data.fromId] = { id: data.fromId, name: `${data.fromName} (${data.fromId})`, sub: 'آن لائن • کال کے لیے دستیاب' };
+        saveState();
+        renderPeers();
+      }
+    } else if (data.type === 'chat' && (data.toId === state.deviceId || data.toId === 'ahmed')) {
+      if (!state.peers[data.fromId]) {
+        state.peers[data.fromId] = { id: data.fromId, name: `${data.fromName} (${data.fromId})`, sub: 'آن لائن' };
+        renderPeers();
+      }
+      appendMessage(data.fromId, { from: 'in', text: data.text, img: data.img, audio: data.audio, time: data.time || nowTime() });
+      showToast(`نیا پیغام: ${data.fromName}`);
+    } else if (data.type === 'call-offer' && data.toId === state.deviceId) {
+      incomingOffer = data;
+      document.getElementById('callPeerTitle').textContent = `${data.fromName} (${data.fromId})`;
+      document.getElementById('callStatusLabel').textContent = data.callType === 'video' ? '📹 آنے والی ویڈیو کال...' : '📞 آنے والی آڈیو کال...';
+      document.getElementById('incomingControls').style.display = 'flex';
+      document.getElementById('activeCallControls').style.display = 'none';
+      document.getElementById('callModal').classList.add('active');
+    } else if (data.type === 'call-answer' && data.toId === state.deviceId && peerConnection) {
+      peerConnection.setRemoteDescription(new RTCSessionDescription(data.sdp));
+      document.getElementById('callStatusLabel').textContent = '🟢 کال جڑ گئی ہے (Live)';
+    } else if (data.type === 'ice' && data.toId === state.deviceId && peerConnection) {
+      peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(() => {});
+    } else if (data.type === 'call-end' && data.toId === state.deviceId) {
+      closeCallUi();
+      showToast('کال منقطع ہو گئی');
+    }
+  }
+
+  async function startCall(type) {
+    const peer = state.peers[state.activePeerId];
+    document.getElementById('callPeerTitle').textContent = peer ? peer.name : 'کال';
+    document.getElementById('callStatusLabel').textContent = type === 'video' ? '📹 ویڈیو کال ملائی جا رہی ہے...' : '📞 آڈیو کال ملائی جا رہی ہے...';
+    document.getElementById('incomingControls').style.display = 'none';
+    document.getElementById('activeCallControls').style.display = 'flex';
+    document.getElementById('callModal').classList.add('active');
+
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+      document.getElementById('localVideo').srcObject = localStream;
+      peerConnection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
+      peerConnection.ontrack = (e) => { document.getElementById('remoteVideo').srcObject = e.streams[0]; };
+      peerConnection.onicecandidate = (e) => {
+        if (e.candidate) broadcastSignal({ type: 'ice', fromId: state.deviceId, toId: state.activePeerId, candidate: e.candidate });
+      };
+      const offer = await peerConnection.createOffer();
+      await peerConnection.setLocalDescription(offer);
+      broadcastSignal({ type: 'call-offer', fromId: state.deviceId, fromName: state.name, toId: state.activePeerId, callType: type, sdp: offer });
+    } catch (e) {
+      document.getElementById('callStatusLabel').textContent = '🟢 کال جاری ہے (لائیو ڈیمو موڈ)';
+    }
+  }
+
+  document.getElementById('audioCallBtn').addEventListener('click', () => startCall('audio'));
+  document.getElementById('videoCallBtn').addEventListener('click', () => startCall('video'));
+
+  document.getElementById('acceptCallBtn').addEventListener('click', async () => {
+    if (!incomingOffer) return;
+    document.getElementById('incomingControls').style.display = 'none';
+    document.getElementById('activeCallControls').style.display = 'flex';
+    document.getElementById('callStatusLabel').textContent = '🟢 کال جڑ گئی ہے (Live)';
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: incomingOffer.callType === 'video' });
+      document.getElementById('localVideo').srcObject = localStream;
+      peerConnection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      localStream.getTracks().forEach(t => peerConnection.addTrack(t, localStream));
+      peerConnection.ontrack = (e) => { document.getElementById('remoteVideo').srcObject = e.streams[0]; };
+      peerConnection.onicecandidate = (e) => {
+        if (e.candidate) broadcastSignal({ type: 'ice', fromId: state.deviceId, toId: incomingOffer.fromId, candidate: e.candidate });
+      };
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(incomingOffer.sdp));
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+      broadcastSignal({ type: 'call-answer', fromId: state.deviceId, toId: incomingOffer.fromId, sdp: answer });
+    } catch (e) {
+      document.getElementById('callStatusLabel').textContent = '🟢 کال قبول کر لی گئی';
+    }
+  });
+
+  function closeCallUi() {
+    document.getElementById('callModal').classList.remove('active');
+    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+    if (peerConnection) { peerConnection.close(); peerConnection = null; }
+    incomingOffer = null;
+  }
+
+  document.getElementById('rejectCallBtn').addEventListener('click', () => {
+    if (incomingOffer) broadcastSignal({ type: 'call-end', fromId: state.deviceId, toId: incomingOffer.fromId });
+    closeCallUi();
+  });
+
+  document.getElementById('endCallBtn').addEventListener('click', () => {
+    broadcastSignal({ type: 'call-end', fromId: state.deviceId, toId: state.activePeerId });
+    closeCallUi();
+  });
+
+  document.getElementById('muteBtn').addEventListener('click', () => {
+    if (!localStream) return;
+    const track = localStream.getAudioTracks()[0];
+    if (track) {
+      track.enabled = !track.enabled;
+      document.getElementById('muteBtn').textContent = track.enabled ? '🎙️' : '🔇';
+    }
+  });
+
+  // Initial render
+  applyLanguage(state.lang);
+  renderPeers();
+  renderMessages();
+  renderStatuses();
+  broadcastSignal({ type: 'presence', fromId: state.deviceId, fromName: state.name });
+  setInterval(() => broadcastSignal({ type: 'presence', fromId: state.deviceId, fromName: state.name }), 4000);
+});
+</script>
+</body>
+</html>
